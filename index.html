@@ -1,0 +1,1036 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ahmed LLM Scholar - Multi-Agent Academic Playground</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        brand: {
+                            50: '#f0fdf4',
+                            100: '#dcfce7',
+                            500: '#10b981', /* Emerald theme for sleek scholar look */
+                            600: '#059669',
+                            700: '#047857',
+                            950: '#022c22',
+                        },
+                        scholar: {
+                            50: '#f8fafc',
+                            100: '#f1f5f9',
+                            800: '#1e293b',
+                            900: '#0f172a',
+                            950: '#030712',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- Google Font - Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- FontAwesome Icons for Scholar Theme -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- PDF.js library for PDF parsing and rendering -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js"></script>
+
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            scrollbar-width: thin;
+            scrollbar-color: #334155 #030712;
+        }
+        /* Custom scrollbar styles */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #030712;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #10b981;
+        }
+        /* Glowing status effects */
+        .glow-red {
+            box-shadow: 0 0 14px rgba(239, 68, 68, 0.8);
+            animation: pulse-red 2s infinite;
+        }
+        .glow-yellow {
+            box-shadow: 0 0 14px rgba(234, 179, 8, 0.8);
+            animation: pulse-yellow 1.5s infinite;
+        }
+        .glow-green {
+            box-shadow: 0 0 14px rgba(16, 185, 129, 0.8);
+            animation: pulse-green 2s infinite;
+        }
+        @keyframes pulse-red {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.6; transform: scale(1.1); }
+        }
+        @keyframes pulse-yellow {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+        @keyframes pulse-green {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.7; transform: scale(1.15); }
+        }
+        .transition-all-custom {
+            transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+    </style>
+</head>
+<body class="bg-scholar-950 text-slate-100 min-h-screen flex flex-col overflow-hidden">
+
+    <!-- Top Navigation Bar -->
+    <header class="bg-scholar-900 border-b border-slate-800 px-6 py-3 flex items-center justify-between z-10 shrink-0">
+        <div class="flex items-center space-x-3">
+            <div class="bg-brand-600/20 text-brand-500 p-2.5 rounded-xl border border-brand-500/30">
+                <i class="fa-solid fa-graduation-cap text-xl animate-pulse"></i>
+            </div>
+            <div>
+                <div class="flex items-center space-x-2">
+                    <h1 class="text-lg font-bold tracking-wide text-white">AHMED LLM</h1>
+                    <span class="bg-brand-500/15 text-brand-500 text-xs px-2.5 py-0.5 rounded-full font-semibold border border-brand-500/20">SCHOLAR v2.5</span>
+                </div>
+                <p class="text-xs text-slate-400">AI-Powered Scientific Literature Workspace</p>
+            </div>
+        </div>
+
+        <!-- Connection Diagnostics Badge -->
+        <div class="flex items-center space-x-6 bg-scholar-950/60 px-4 py-2 rounded-xl border border-slate-800">
+            <!-- API Status Light Indicator -->
+            <div class="flex items-center space-x-3">
+                <div class="relative flex h-3 w-3">
+                    <span id="status-glow" class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75 glow-green"></span>
+                    <span id="status-dot" class="relative inline-flex rounded-full h-3 w-3 bg-emerald-500"></span>
+                </div>
+                <span id="status-text" class="text-xs font-semibold text-emerald-400">Active (Canvas API Ready)</span>
+            </div>
+
+            <!-- Active Document Display -->
+            <div class="hidden sm:flex items-center space-x-2 border-l border-slate-800 pl-4">
+                <i class="fa-regular fa-file-pdf text-rose-400"></i>
+                <span id="active-doc-title" class="text-xs text-slate-300 max-w-[180px] truncate">No paper loaded</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- App Container Layout (Responsive 3-Column Workspace) -->
+    <main class="flex-1 flex flex-col md:flex-row overflow-hidden">
+
+        <!-- LEFT PANEL: Controls, Keys, and Quick Actions (1/4 width) -->
+        <section class="w-full md:w-80 bg-scholar-900 border-r border-slate-800 flex flex-col overflow-y-auto shrink-0 transition-all duration-300">
+            
+            <!-- Gemini API Credentials -->
+            <div class="p-4 border-b border-slate-800">
+                <div class="flex items-center justify-between mb-2">
+                    <label class="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center">
+                        <i class="fa-solid fa-key mr-2 text-brand-500"></i> API Credentials
+                    </label>
+                    <span class="text-[10px] text-emerald-400 bg-emerald-500/10 px-1.5 py-0.5 rounded border border-emerald-500/20">Auto-Key Active</span>
+                </div>
+                <div class="relative">
+                    <input type="password" id="api-key-input" placeholder="System key loaded. Overwrite if needed..." 
+                           class="w-full bg-scholar-950 text-xs text-slate-300 placeholder-slate-600 px-3 py-2.5 pr-10 rounded-lg border border-slate-750 focus:outline-none focus:border-brand-500 transition-colors">
+                    <button onclick="toggleKeyVisibility()" class="absolute right-3 top-2.5 text-slate-500 hover:text-slate-300">
+                        <i id="key-visibility-icon" class="fa-solid fa-eye-slash text-xs"></i>
+                    </button>
+                </div>
+                <button onclick="validateApiKey()" class="mt-2.5 w-full bg-slate-850 hover:bg-slate-800 text-white font-medium text-xs py-2 rounded-lg transition-colors border border-slate-700 flex items-center justify-center space-x-1.5">
+                    <i class="fa-solid fa-circle-check text-brand-500"></i>
+                    <span>Verify Connection</span>
+                </button>
+            </div>
+
+            <!-- PDF Upload Section -->
+            <div class="p-4 border-b border-slate-800">
+                <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-2.5">
+                    <i class="fa-solid fa-cloud-arrow-up mr-2 text-rose-450"></i> Document Source
+                </label>
+                
+                <!-- Dropzone Box -->
+                <div id="drop-zone" class="border-2 border-dashed border-slate-700 hover:border-brand-500/50 bg-scholar-950/40 rounded-xl p-4 text-center cursor-pointer transition-all group">
+                    <input type="file" id="file-uploader" class="hidden" accept=".pdf">
+                    <i class="fa-solid fa-file-pdf text-3xl text-rose-500/80 mb-2 group-hover:scale-110 transition-transform duration-300"></i>
+                    <p class="text-xs font-semibold text-slate-200">Upload Research PDF</p>
+                    <p class="text-[10px] text-slate-400 mt-1">Drag & drop or browse</p>
+                </div>
+
+                <!-- Load Demo Paper -->
+                <div class="mt-3 flex items-center justify-between">
+                    <span class="text-[11px] text-slate-400">Want to test instantly?</span>
+                    <button onclick="loadSamplePaper()" class="text-xs text-brand-500 font-semibold hover:text-brand-400 flex items-center space-x-1">
+                        <i class="fa-solid fa-wand-magic-sparkles"></i>
+                        <span>Load Sample Study</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Quick Academic Intelligence Actions -->
+            <div class="p-4 flex-1">
+                <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-3">
+                    <i class="fa-solid fa-robot mr-2 text-sky-450"></i> Instant Academic Actions
+                </label>
+                
+                <div class="space-y-2">
+                    <button onclick="triggerQuickAction('summarize')" class="quick-btn w-full text-left bg-scholar-950/60 hover:bg-slate-800 border border-slate-800 hover:border-slate-700 px-3 py-2.5 rounded-lg transition-all flex items-start space-x-3 group">
+                        <div class="bg-indigo-550/10 text-indigo-400 p-1.5 rounded-md mt-0.5">
+                            <i class="fa-solid fa-compress text-xs"></i>
+                        </div>
+                        <div>
+                            <p class="text-xs font-semibold text-slate-200 group-hover:text-white">Executive Synthesis</p>
+                            <p class="text-[10px] text-slate-400">Summarizes objectives & core findings</p>
+                        </div>
+                    </button>
+
+                    <button onclick="triggerQuickAction('methodology')" class="quick-btn w-full text-left bg-scholar-950/60 hover:bg-slate-800 border border-slate-800 hover:border-slate-700 px-3 py-2.5 rounded-lg transition-all flex items-start space-x-3 group">
+                        <div class="bg-emerald-550/10 text-emerald-400 p-1.5 rounded-md mt-0.5">
+                            <i class="fa-solid fa-flask text-xs"></i>
+                        </div>
+                        <div>
+                            <p class="text-xs font-semibold text-slate-200 group-hover:text-white">Extract Methodology</p>
+                            <p class="text-[10px] text-slate-400">Gathers dataset details & equations</p>
+                        </div>
+                    </button>
+
+                    <button onclick="triggerQuickAction('critique')" class="quick-btn w-full text-left bg-scholar-950/60 hover:bg-slate-800 border border-slate-800 hover:border-slate-700 px-3 py-2.5 rounded-lg transition-all flex items-start space-x-3 group">
+                        <div class="bg-amber-550/10 text-amber-400 p-1.5 rounded-md mt-0.5">
+                            <i class="fa-solid fa-scale-balanced text-xs"></i>
+                        </div>
+                        <div>
+                            <p class="text-xs font-semibold text-slate-200 group-hover:text-white">Peer Review & Critique</p>
+                            <p class="text-[10px] text-slate-400">Exposes potential biases or testing flaws</p>
+                        </div>
+                    </button>
+
+                    <button onclick="triggerQuickAction('future')" class="quick-btn w-full text-left bg-scholar-950/60 hover:bg-slate-800 border border-slate-800 hover:border-slate-700 px-3 py-2.5 rounded-lg transition-all flex items-start space-x-3 group">
+                        <div class="bg-pink-550/10 text-pink-400 p-1.5 rounded-md mt-0.5">
+                            <i class="fa-solid fa-arrow-right-long text-xs"></i>
+                        </div>
+                        <div>
+                            <p class="text-xs font-semibold text-slate-200 group-hover:text-white">Next-Gen Expansions</p>
+                            <p class="text-[10px] text-slate-400">Formulates future study paths</p>
+                        </div>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Parameters footer -->
+            <div class="p-4 bg-scholar-950 border-t border-slate-800">
+                <div class="flex items-center justify-between text-xs text-slate-400 mb-2">
+                    <span>Model: gemini-3-flash-preview</span>
+                    <span>Temp: <span id="temp-val">0.2</span></span>
+                </div>
+                <input type="range" id="temperature" min="0" max="1" step="0.1" value="0.2" oninput="updateTemperature(this.value)" 
+                       class="w-full h-1 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-brand-500">
+            </div>
+        </section>
+
+        <!-- MIDDLE PANEL: Interactive PDF Viewer & Document Workspace (2/4 width) -->
+        <section class="flex-1 bg-scholar-950 flex flex-col overflow-hidden relative">
+            
+            <!-- Tab / Header Actions for Viewer -->
+            <div class="bg-scholar-900 border-b border-slate-800 px-4 py-2.5 flex items-center justify-between shrink-0">
+                <div class="flex items-center space-x-2">
+                    <button onclick="switchView('viewer')" id="tab-viewer" class="text-xs font-bold px-3 py-1.5 rounded-md bg-brand-500/10 text-brand-500 border border-brand-500/20">
+                        <i class="fa-solid fa-book-open mr-1.5"></i> Interactive Document
+                    </button>
+                    <button onclick="switchView('text')" id="tab-text" class="text-xs font-medium px-3 py-1.5 rounded-md text-slate-400 hover:text-slate-200">
+                        <i class="fa-solid fa-align-left mr-1.5"></i> Raw Extracted Text Context
+                    </button>
+                </div>
+                
+                <!-- Page Navigation tools (Enabled when real PDF loads) -->
+                <div id="pdf-navigation" class="hidden flex items-center space-x-3 bg-scholar-950 px-2.5 py-1 rounded-lg border border-slate-800">
+                    <button onclick="prevPage()" class="text-xs hover:text-brand-500 text-slate-400 p-1"><i class="fa-solid fa-chevron-left"></i></button>
+                    <span class="text-xs text-slate-300 font-medium select-none">Page <span id="page-num">1</span> of <span id="page-count">1</span></span>
+                    <button onclick="nextPage()" class="text-xs hover:text-brand-500 text-slate-400 p-1"><i class="fa-solid fa-chevron-right"></i></button>
+                </div>
+            </div>
+
+            <!-- Content Workspace Viewport -->
+            <div class="flex-1 overflow-y-auto p-4 flex justify-center items-start" id="view-canvas-container">
+                
+                <!-- Main PDF Interactive Canvas Viewer -->
+                <div id="pdf-viewer-frame" class="w-full max-w-2xl bg-white shadow-2xl rounded-lg p-2 overflow-hidden hidden">
+                    <canvas id="pdf-render-canvas" class="w-full h-auto rounded-md shadow-inner border border-slate-250"></canvas>
+                </div>
+
+                <!-- Fallback Plain Text Context Viewer -->
+                <div id="plain-text-frame" class="w-full max-w-3xl bg-scholar-900/40 border border-slate-800 rounded-xl p-6 hidden">
+                    <div class="flex items-center justify-between mb-4 border-b border-slate-800 pb-3">
+                        <span class="text-xs text-slate-400">Extracted Scientific Text Node Context</span>
+                        <span class="text-xs text-slate-450"><i class="fa-solid fa-text-width mr-1"></i> <span id="extracted-char-count">0</span> characters</span>
+                    </div>
+                    <pre id="extracted-text-content" class="text-xs text-slate-300 leading-relaxed font-mono whitespace-pre-wrap select-text max-h-[70vh] overflow-y-auto p-2 bg-scholar-950/50 rounded"></pre>
+                </div>
+
+                <!-- No PDF State Placeholder -->
+                <div id="pdf-empty-placeholder" class="text-center py-20 max-w-sm mx-auto flex flex-col items-center">
+                    <div class="w-16 h-16 rounded-2xl bg-brand-500/10 text-brand-500/80 border border-brand-500/20 flex items-center justify-center text-3xl mb-4 animate-bounce">
+                        <i class="fa-regular fa-file-pdf"></i>
+                    </div>
+                    <h3 class="text-slate-100 font-bold mb-1">No Academic Paper Loaded</h3>
+                    <p class="text-xs text-slate-400 leading-relaxed mb-6">Upload a local research study PDF or load our sample ResNet study to test real-time Q&A interactions.</p>
+                    <button onclick="loadSamplePaper()" class="bg-brand-600 hover:bg-brand-500 text-white text-xs font-bold px-4 py-2.5 rounded-lg shadow-lg shadow-brand-500/10 transition-all flex items-center space-x-2">
+                        <i class="fa-solid fa-wand-magic-sparkles text-xs"></i>
+                        <span>Load Sample Architecture Paper</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Loader Overlay -->
+            <div id="viewer-loader" class="absolute inset-0 bg-scholar-950/80 z-20 hidden flex flex-col items-center justify-center space-y-4">
+                <div class="w-10 h-10 border-4 border-brand-500 border-t-transparent rounded-full animate-spin"></div>
+                <p id="loader-text" class="text-xs text-slate-300 font-medium">Extracting textual variables...</p>
+            </div>
+        </section>
+
+        <!-- RIGHT PANEL: Chatbot Companion & Dynamic Inquiry Controls (1.5/4 width) -->
+        <section class="w-full md:w-[420px] bg-scholar-900 border-l border-slate-800 flex flex-col overflow-hidden relative">
+            
+            <!-- Agent Title and Chat Settings -->
+            <div class="bg-scholar-900 border-b border-slate-800 px-4 py-3 flex items-center justify-between shrink-0">
+                <div class="flex items-center space-x-2">
+                    <div class="w-2.5 h-2.5 rounded-full bg-brand-500 animate-pulse"></div>
+                    <span class="text-xs font-bold tracking-wider uppercase text-slate-300">Ahmed LLM Academic Co-Pilot</span>
+                </div>
+                <button onclick="clearChatLog()" class="text-[10px] bg-slate-800 hover:bg-slate-750 text-slate-300 px-2.5 py-1 rounded-md border border-slate-700 flex items-center space-x-1 transition-colors">
+                    <i class="fa-solid fa-trash-can"></i>
+                    <span>Reset Chat</span>
+                </button>
+            </div>
+
+            <!-- Context Customizer Controls -->
+            <div class="bg-scholar-950/70 border-b border-slate-800/80 px-4 py-2.5 flex items-center justify-between shrink-0 text-xs">
+                <span class="text-slate-400 font-medium">Inquiry Context:</span>
+                <div class="flex bg-scholar-900 rounded-lg p-0.5 border border-slate-850">
+                    <button id="ctx-btn-all" onclick="setInquiryContext('all')" class="px-2.5 py-1 rounded bg-brand-600 text-white font-semibold transition-all">
+                        Full Paper
+                    </button>
+                    <button id="ctx-btn-page" onclick="setInquiryContext('page')" class="px-2.5 py-1 rounded text-slate-400 hover:text-slate-200 transition-all">
+                        Active Page Only
+                    </button>
+                </div>
+            </div>
+
+            <!-- Chat Output Scroll Workspace -->
+            <div class="flex-1 overflow-y-auto p-4 space-y-4 flex flex-col" id="chat-thread-container">
+                
+                <!-- Introduction Greeting Agent Message -->
+                <div class="flex items-start space-x-3 max-w-[90%]">
+                    <div class="w-8 h-8 rounded-lg bg-brand-600/10 text-brand-500 flex items-center justify-center text-xs font-bold border border-brand-500/20 shrink-0">
+                        AH
+                    </div>
+                    <div class="bg-scholar-950 border border-slate-800 p-3 rounded-2xl rounded-tl-none">
+                        <p class="text-xs text-slate-200 leading-relaxed">
+                            Hello! I am <strong>Ahmed LLM (Scholar Edition)</strong>.
+                        </p>
+                        <p class="text-xs text-slate-300 leading-relaxed mt-2">
+                            I am fully pre-connected to the <strong>Gemini API</strong> via Canvas. Let's get started:
+                        </p>
+                        <ul class="text-xs text-slate-350 list-disc ml-4 mt-2 space-y-1">
+                            <li>Upload an academic paper or load our <strong>Sample ResNet study</strong>.</li>
+                            <li>Type your inquiries directly into the chatbox below or use the fast suggestions!</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Suggestion Chips Container -->
+            <div class="px-4 py-2 bg-scholar-950/40 border-t border-slate-800/70 shrink-0">
+                <span class="text-[10px] uppercase font-bold text-slate-500 block mb-1.5"><i class="fa-solid fa-lightbulb text-brand-500/80 mr-1"></i> Quick Inquiries:</span>
+                <div class="flex flex-wrap gap-1.5 overflow-x-auto max-h-[72px]" id="suggestion-chips-container">
+                    <button onclick="submitSuggestedQuery('What is the main contribution of this research?')" class="text-[10px] bg-slate-800/80 hover:bg-slate-750 text-slate-300 hover:text-white px-2.5 py-1 rounded-full border border-slate-700/60 transition-all truncate max-w-[190px]">
+                        What is the main contribution?
+                    </button>
+                    <button onclick="submitSuggestedQuery('Explain the key methodology and structural design used.')" class="text-[10px] bg-slate-800/80 hover:bg-slate-750 text-slate-300 hover:text-white px-2.5 py-1 rounded-full border border-slate-700/60 transition-all truncate max-w-[190px]">
+                        Explain methodology
+                    </button>
+                    <button onclick="submitSuggestedQuery('What datasets, parameters, and training techniques were utilized?')" class="text-[10px] bg-slate-800/80 hover:bg-slate-750 text-slate-300 hover:text-white px-2.5 py-1 rounded-full border border-slate-700/60 transition-all truncate max-w-[190px]">
+                        What training datasets were used?
+                    </button>
+                    <button onclick="submitSuggestedQuery('Summarize three limitations or weaknesses mentioned in the paper.')" class="text-[10px] bg-slate-800/80 hover:bg-slate-750 text-slate-300 hover:text-white px-2.5 py-1 rounded-full border border-slate-700/60 transition-all truncate max-w-[190px]">
+                        List limitations
+                    </button>
+                </div>
+            </div>
+
+            <!-- Typing Indicator (Hidden Default) -->
+            <div id="typing-indicator" class="px-4 py-2 bg-scholar-950/50 border-t border-slate-800 hidden flex items-center space-x-2 shrink-0">
+                <div class="flex space-x-1">
+                    <span class="w-1.5 h-1.5 bg-brand-500 rounded-full animate-bounce" style="animation-delay: 0.1s"></span>
+                    <span class="w-1.5 h-1.5 bg-brand-500 rounded-full animate-bounce" style="animation-delay: 0.2s"></span>
+                    <span class="w-1.5 h-1.5 bg-brand-500 rounded-full animate-bounce" style="animation-delay: 0.3s"></span>
+                </div>
+                <span class="text-[10px] text-slate-400 font-medium">Ahmed LLM is compiling research insights...</span>
+            </div>
+
+            <!-- Chat Message Inputs -->
+            <div class="p-3 bg-scholar-950 border-t border-slate-800 shrink-0">
+                <div class="relative flex items-center">
+                    <textarea id="user-chat-input" rows="1" placeholder="Ask about equations, datasets, claims..." onkeydown="handleChatSubmit(event)"
+                              class="w-full bg-scholar-900 text-xs text-slate-200 pl-3.5 pr-12 py-3 rounded-xl border border-slate-800 focus:outline-none focus:border-brand-500 resize-none transition-colors max-h-32"></textarea>
+                    
+                    <button onclick="submitUserChatQuery()" id="send-chat-btn"
+                            class="absolute right-2 p-2 bg-brand-600 hover:bg-brand-500 text-white rounded-lg transition-colors flex items-center justify-center shadow-lg shadow-brand-500/10">
+                        <i class="fa-solid fa-paper-plane text-xs"></i>
+                    </button>
+                </div>
+                <div class="flex items-center justify-between mt-2">
+                    <p class="text-[10px] text-slate-500"><i class="fa-solid fa-circle-nodes mr-1 text-brand-500/50"></i> Workspace contexts dynamically attached</p>
+                    <span class="text-[10px] text-slate-500 font-semibold" id="token-status">No Study Context Loaded</span>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Custom Toast Notifications Container -->
+    <div id="toast-container" class="fixed bottom-6 right-6 z-50 flex flex-col space-y-3"></div>
+
+    <script>
+        /* Global State Variables */
+        let customApiKey = localStorage.getItem('ahmed_scholar_gemini_key') || "";
+        let activePdf = null;
+        let extractedPdfText = "";
+        let extractedPdfPagesText = {}; // Store text page-by-page
+        let currentView = 'viewer'; // 'viewer' or 'text'
+        let currentPdfPage = 1;
+        let totalPdfPages = 1;
+        let activeTemperature = 0.2;
+        let activeContextMode = 'all'; // 'all' or 'page'
+
+        // Populate Saved Key on Load
+        document.addEventListener('DOMContentLoaded', () => {
+            const keyInput = document.getElementById('api-key-input');
+            if (customApiKey) {
+                keyInput.value = customApiKey;
+            }
+            // Canvas auto-key active by default
+            updateStatus('online');
+        });
+
+        /* View Switching (Plain text vs PDF Visual Canvas) */
+        function switchView(view) {
+            currentView = view;
+            const tabViewer = document.getElementById('tab-viewer');
+            const tabText = document.getElementById('tab-text');
+            const frameViewer = document.getElementById('pdf-viewer-frame');
+            const frameText = document.getElementById('plain-text-frame');
+            const emptyPlaceholder = document.getElementById('pdf-empty-placeholder');
+
+            if (view === 'viewer') {
+                tabViewer.className = "text-xs font-bold px-3 py-1.5 rounded-md bg-brand-500/10 text-brand-500 border border-brand-500/20";
+                tabText.className = "text-xs font-medium px-3 py-1.5 rounded-md text-slate-400 hover:text-slate-200";
+                
+                if (extractedPdfText) {
+                    frameViewer.classList.remove('hidden');
+                    frameText.classList.add('hidden');
+                    emptyPlaceholder.classList.add('hidden');
+                } else {
+                    emptyPlaceholder.classList.remove('hidden');
+                }
+            } else {
+                tabText.className = "text-xs font-bold px-3 py-1.5 rounded-md bg-brand-500/10 text-brand-500 border border-brand-500/20";
+                tabViewer.className = "text-xs font-medium px-3 py-1.5 rounded-md text-slate-400 hover:text-slate-200";
+                
+                if (extractedPdfText) {
+                    frameText.classList.remove('hidden');
+                    frameViewer.classList.add('hidden');
+                    emptyPlaceholder.classList.add('hidden');
+                } else {
+                    emptyPlaceholder.classList.remove('hidden');
+                }
+            }
+        }
+
+        /* Toggle API password field visibility */
+        function toggleKeyVisibility() {
+            const input = document.getElementById('api-key-input');
+            const icon = document.getElementById('key-visibility-icon');
+            if (input.type === 'password') {
+                input.type = 'text';
+                icon.className = "fa-solid fa-eye text-xs";
+            } else {
+                input.type = 'password';
+                icon.className = "fa-solid fa-eye-slash text-xs";
+            }
+        }
+
+        /* Update temperature parameter */
+        function updateTemperature(val) {
+            activeTemperature = parseFloat(val);
+            document.getElementById('temp-val').innerText = val;
+        }
+
+        /* Configure prompt context scope (All paper vs Current Page) */
+        function setInquiryContext(mode) {
+            activeContextMode = mode;
+            const btnAll = document.getElementById('ctx-btn-all');
+            const btnPage = document.getElementById('ctx-btn-page');
+
+            if (mode === 'all') {
+                btnAll.className = "px-2.5 py-1 rounded bg-brand-600 text-white font-semibold transition-all";
+                btnPage.className = "px-2.5 py-1 rounded text-slate-400 hover:text-slate-200 transition-all";
+                showToast("Context set to entire document", "info");
+            } else {
+                btnAll.className = "px-2.5 py-1 rounded text-slate-400 hover:text-slate-200 transition-all";
+                btnPage.className = "px-2.5 py-1 rounded bg-brand-600 text-white font-semibold transition-all";
+                showToast(`Context locked to visual Page ${currentPdfPage} only`, "info");
+            }
+        }
+
+        /* Toast notifications system */
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            toast.className = `flex items-center space-x-3 p-3.5 rounded-xl border text-xs font-semibold shadow-2xl transition-all duration-300 transform translate-y-2 opacity-0 shrink-0 bg-scholar-900`;
+            
+            let icon = '';
+            if (type === 'success') {
+                toast.classList.add('border-brand-500/30', 'text-brand-400');
+                icon = '<i class="fa-solid fa-circle-check text-base text-brand-500"></i>';
+            } else if (type === 'error') {
+                toast.classList.add('border-red-500/30', 'text-red-400');
+                icon = '<i class="fa-solid fa-circle-exclamation text-base text-red-500"></i>';
+            } else {
+                toast.classList.add('border-slate-850', 'text-slate-300');
+                icon = '<i class="fa-solid fa-circle-info text-base text-sky-450"></i>';
+            }
+
+            toast.innerHTML = `${icon} <span class="flex-1 text-slate-100">${message}</span>`;
+            container.appendChild(toast);
+
+            // Animate In
+            setTimeout(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            }, 10);
+
+            // Animate Out
+            setTimeout(() => {
+                toast.classList.add('translate-y-2', 'opacity-0');
+                setTimeout(() => {
+                    toast.remove();
+                }, 300);
+            }, 4000);
+        }
+
+        /* Connection Status Handler */
+        function getActiveKey() {
+            const inputVal = document.getElementById('api-key-input').value.trim();
+            // Return custom input key or empty string (which prompts Canvas auto-key mechanism)
+            return inputVal || "";
+        }
+
+        /* API Handshake connection check */
+        async function validateApiKey(silent = false) {
+            const currentKey = getActiveKey();
+            updateStatus('validating');
+
+            try {
+                // Test the connection with a simple lightweight completion
+                const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${currentKey}`;
+                const payload = {
+                    contents: [{ parts: [{ text: "Respond only with: ok" }] }]
+                };
+
+                const response = await fetch(url, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                if (!response.ok) throw new Error("Verification failed.");
+
+                const result = await response.json();
+                const output = result.candidates?.[0]?.content?.parts?.[0]?.text;
+
+                if (output && output.toLowerCase().includes("ok")) {
+                    if (currentKey) {
+                        localStorage.setItem('ahmed_scholar_gemini_key', currentKey);
+                    }
+                    updateStatus('online');
+                    if (!silent) showToast("Credentials verified. Connection stable!", "success");
+                } else {
+                    throw new Error("Invalid output returned.");
+                }
+            } catch (err) {
+                console.error(err);
+                updateStatus('offline');
+                if (!silent) showToast("Connection failed. Check API configuration.", "error");
+            }
+        }
+
+        /* Update API Status light displays */
+        function updateStatus(status) {
+            const glow = document.getElementById('status-glow');
+            const dot = document.getElementById('status-dot');
+            const text = document.getElementById('status-text');
+
+            if (status === 'online') {
+                glow.className = "animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75 glow-green";
+                dot.className = "relative inline-flex rounded-full h-3 w-3 bg-emerald-500";
+                text.innerHTML = getActiveKey() ? "Active (Custom API Key)" : "Active (Canvas API Ready)";
+                text.className = "text-xs font-semibold text-emerald-400";
+            } else if (status === 'validating') {
+                glow.className = "animate-ping absolute inline-flex h-full w-full rounded-full bg-yellow-400 opacity-75 glow-yellow";
+                dot.className = "relative inline-flex rounded-full h-3 w-3 bg-yellow-500";
+                text.innerHTML = "Verifying Credentials...";
+                text.className = "text-xs font-semibold text-yellow-400";
+            } else {
+                glow.className = "animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75 glow-red";
+                dot.className = "relative inline-flex rounded-full h-3 w-3 bg-red-500";
+                text.innerHTML = "Connection offline";
+                text.className = "text-xs font-semibold text-red-400";
+            }
+        }
+
+        /* Drag & Drop Handlers */
+        const dropZone = document.getElementById('drop-zone');
+        const fileUploader = document.getElementById('file-uploader');
+
+        dropZone.addEventListener('click', () => fileUploader.click());
+        dropZone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            dropZone.classList.add('border-brand-500', 'bg-brand-500/5');
+        });
+        dropZone.addEventListener('dragleave', () => {
+            dropZone.classList.remove('border-brand-500', 'bg-brand-500/5');
+        });
+        dropZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropZone.classList.remove('border-brand-500', 'bg-brand-500/5');
+            if (e.dataTransfer.files.length) {
+                processUploadedPdf(e.dataTransfer.files[0]);
+            }
+        });
+        fileUploader.addEventListener('change', (e) => {
+            if (e.target.files.length) {
+                processUploadedPdf(e.target.files[0]);
+            }
+        });
+
+        /* PDF.js rendering & parsing loop setup */
+        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.worker.min.js';
+
+        async function processUploadedPdf(file) {
+            if (file.type !== 'application/pdf') {
+                showToast("Invalid file structure. Please submit an academic PDF format.", "error");
+                return;
+            }
+
+            toggleLoader(true, "Processing PDF Stream...");
+            document.getElementById('active-doc-title').innerText = file.name;
+
+            const reader = new FileReader();
+            reader.onload = async function() {
+                const typedarray = new Uint8Array(this.result);
+                try {
+                    activePdf = await pdfjsLib.getDocument({data: typedarray}).promise;
+                    totalPdfPages = activePdf.numPages;
+                    currentPdfPage = 1;
+
+                    // Update UI Controls
+                    document.getElementById('pdf-navigation').classList.remove('hidden');
+                    document.getElementById('page-count').innerText = totalPdfPages;
+                    document.getElementById('page-num').innerText = currentPdfPage;
+                    
+                    // Asynchronously extract and render visual canvas
+                    await extractAllTextContent();
+                    await renderActivePage();
+                    switchView('viewer');
+                    
+                    showToast("Paper parsed successfully. Context active.", "success");
+                } catch (err) {
+                    console.error(err);
+                    showToast("Error processing PDF stream.", "error");
+                    toggleLoader(false);
+                }
+            };
+            reader.readAsArrayBuffer(file);
+        }
+
+        /* Render Active PDF page on visual canvas element */
+        async function renderActivePage() {
+            if (!activePdf) return;
+            const canvas = document.getElementById('pdf-render-canvas');
+            const ctx = canvas.getContext('2d');
+            
+            try {
+                const page = await activePdf.getPage(currentPdfPage);
+                const viewport = page.getViewport({ scale: 1.5 });
+                canvas.height = viewport.height;
+                canvas.width = viewport.width;
+
+                const renderContext = {
+                    canvasContext: ctx,
+                    viewport: viewport
+                };
+                await page.render(renderContext).promise;
+                document.getElementById('pdf-viewer-frame').classList.remove('hidden');
+
+                // If currently querying in "Page Locked" mode, notify user
+                if (activeContextMode === 'page') {
+                    showToast(`Context switched to Page ${currentPdfPage}`, "info");
+                }
+            } catch (err) {
+                console.error(err);
+                showToast("Failed to render page visual structure " + currentPdfPage, "error");
+            }
+        }
+
+        function prevPage() {
+            if (currentPdfPage > 1) {
+                currentPdfPage--;
+                document.getElementById('page-num').innerText = currentPdfPage;
+                renderActivePage();
+            }
+        }
+
+        function nextPage() {
+            if (currentPdfPage < totalPdfPages) {
+                currentPdfPage++;
+                document.getElementById('page-num').innerText = currentPdfPage;
+                renderActivePage();
+            }
+        }
+
+        /* Loop through all pages to retrieve paper text for LLM Context */
+        async function extractAllTextContent() {
+            toggleLoader(true, "Extracting textual nodes...");
+            extractedPdfText = "";
+            extractedPdfPagesText = {};
+            
+            try {
+                for (let i = 1; i <= totalPdfPages; i++) {
+                    const page = await activePdf.getPage(i);
+                    const textContent = await page.getTextContent();
+                    const textItems = textContent.items.map(item => item.str);
+                    const pageStr = textItems.join(' ');
+                    
+                    extractedPdfPagesText[i] = pageStr;
+                    extractedPdfText += `\n--- PAGE ${i} ---\n${pageStr}`;
+                }
+
+                document.getElementById('extracted-text-content').innerText = extractedPdfText;
+                document.getElementById('extracted-char-count').innerText = extractedPdfText.length;
+                document.getElementById('token-status').innerHTML = `<i class="fa-solid fa-circle-check text-brand-500"></i> Loaded ${totalPdfPages} Pages Context`;
+            } catch (err) {
+                console.error(err);
+                showToast("Could not extract paper's raw text nodes.", "error");
+            } finally {
+                toggleLoader(false);
+            }
+        }
+
+        /* Load dynamic sample academic paper */
+        function loadSamplePaper() {
+            toggleLoader(true, "Mounting reference architecture framework...");
+            setTimeout(() => {
+                extractedPdfText = `STUDY TITLE: "Deep Residual Learning for Image Recognition"
+AUTHORS: Kaiming He, Xiangyu Zhang, Shaoqing Ren, Jian Sun (Microsoft Research)
+
+ABSTRACT:
+Deeper neural networks are more difficult to train. We present a residual learning framework to ease the training of networks that are substantially deeper than those previously used. We explicitly reformulate the layers as learning residual functions with reference to the layer inputs, instead of learning unreferenced functions. We provide comprehensive empirical evidence showing that these residual networks are easier to optimize, and can gain accuracy from considerably increased depth.
+
+--- PAGE 1 ---
+1. INTRODUCTION
+Deep convolutional neural networks have led to a series of breakthroughs for image classification. Deep networks naturally integrate low/mid/high-level features and classifiers in an end-to-end multi-layer fashion, and the "levels" of features can be enriched by the number of stacked layers (depth).
+
+--- PAGE 2 ---
+2. METHODOLOGY & RESIDUAL FORMALIZATION
+If one can hypothesize that multiple nonlinear layers can asymptotically approximate complicated functions, then it is equivalent to hypothesize that they can asymptotically approximate the residual functions, i.e., H(x) - x. So we explicitly let these layers approximate a residual mapping F(x) := H(x) - x. The original mapping is cast into F(x)+x.
+
+--- PAGE 3 ---
+3. DATASETS & EXPERIMENTS
+We evaluate our method on the ImageNet 2012 classification dataset, which consists of 1000 classes. The networks are trained on the 1.28 million training images, and evaluated on the 50,000 validation images. We also obtain competitive results on CIFAR-10 with 100-layer and 1000-layer architectures.
+
+--- PAGE 4 ---
+4. LIMITATIONS & DISCUSSIONS
+Although deep residual connections prevent vanishing gradients, optimization challenges still arise with networks exceeding 1000 layers. The parameter counts scale linearly with depth, causing latency regressions in low-compute deployment targets.`;
+
+                // Set up visual representation
+                activePdf = null;
+                extractedPdfPagesText = {
+                    1: `STUDY TITLE: "Deep Residual Learning for Image Recognition"\nAUTHORS: Kaiming He, Xiangyu Zhang, Shaoqing Ren, Jian Sun\n\n1. INTRODUCTION\nDeep convolutional neural networks have led to a series of breakthroughs for image classification.`,
+                    2: `2. METHODOLOGY & RESIDUAL FORMALIZATION\nWe explicitly let these layers approximate a residual mapping F(x) := H(x) - x. The original mapping is cast into F(x)+x. This helps prevent vanishing gradients.`,
+                    3: `3. DATASETS & EXPERIMENTS\nWe evaluate our method on the ImageNet 2012 classification dataset (1000 classes). We also obtain competitive results on CIFAR-10.`,
+                    4: `4. LIMITATIONS & DISCUSSIONS\nOptimization challenges still arise with networks exceeding 1000 layers. Parameter counts scale linearly causing latency.`
+                };
+                
+                totalPdfPages = 4;
+                currentPdfPage = 1;
+                
+                document.getElementById('active-doc-title').innerText = "ResNet_He_et_al.pdf";
+                document.getElementById('pdf-navigation').classList.remove('hidden');
+                document.getElementById('page-count').innerText = totalPdfPages;
+                document.getElementById('page-num').innerText = currentPdfPage;
+
+                document.getElementById('extracted-text-content').innerText = extractedPdfText;
+                document.getElementById('extracted-char-count').innerText = extractedPdfText.length;
+                document.getElementById('token-status').innerHTML = `<i class="fa-solid fa-circle-check text-brand-500"></i> Sample Context Active`;
+                
+                switchView('text');
+                toggleLoader(false);
+                showToast("Sample ResNet academic study paper loaded.", "success");
+            }, 500);
+        }
+
+        function toggleLoader(show, text = "") {
+            const loader = document.getElementById('viewer-loader');
+            const loaderText = document.getElementById('loader-text');
+            if (show) {
+                loaderText.innerText = text;
+                loader.classList.remove('hidden');
+            } else {
+                loader.classList.add('hidden');
+            }
+        }
+
+        /* Get target context text based on mode */
+        function getActiveContextText() {
+            if (!extractedPdfText) return "";
+            
+            if (activeContextMode === 'page') {
+                const pageText = extractedPdfPagesText[currentPdfPage];
+                return pageText ? `--- CURRENT PAGE ${currentPdfPage} ---\n${pageText}` : extractedPdfText;
+            }
+            return extractedPdfText;
+        }
+
+        /* Action-button Prompts */
+        async function triggerQuickAction(type) {
+            if (!extractedPdfText) {
+                showToast("Please upload a paper or load the sample study first.", "error");
+                return;
+            }
+
+            let systemInstruction = "You are Ahmed LLM, an elite academic AI assistant. Analyze the scientific document provided.";
+            let prompt = "";
+            const currentContext = getActiveContextText();
+
+            if (type === 'summarize') {
+                prompt = `Provide a meticulous, concise academic summary of this context. Structure as follows:
+                1. Objective
+                2. Core Contribution
+                3. Key Findings/Outcomes
+                Context to analyze: \n\n${currentContext.substring(0, 45000)}`;
+            } else if (type === 'methodology') {
+                prompt = `Extract and detail the explicit experimental framework and technical methodology used in this research. Focus on mathematical models, layers, datasets, and specifications: \n\n${currentContext.substring(0, 45000)}`;
+            } else if (type === 'critique') {
+                prompt = `Adopt a peer-reviewer persona. List three critical limitations, weak-spots, or potential assumptions in this research context. Be professional and constructive: \n\n${currentContext.substring(0, 45000)}`;
+            } else if (type === 'future') {
+                prompt = `Based on the scientific claims made in this text, suggest 3 feasible future research directions or alternative modern expansion models to build on this research: \n\n${currentContext.substring(0, 45000)}`;
+            }
+
+            appendChatMessage("Ahmed LLM Agent", `Initiated study analysis: ${type.toUpperCase()}`, 'assistant', true);
+            await queryGeminiAPI(prompt, systemInstruction);
+        }
+
+        /* Suggestion Chip click handlers */
+        function submitSuggestedQuery(queryText) {
+            if (!extractedPdfText) {
+                showToast("Please load a scientific paper to ask questions.", "error");
+                return;
+            }
+            executeChatQuery(queryText);
+        }
+
+        /* Chat input handlers */
+        function handleChatSubmit(e) {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                submitUserChatQuery();
+            }
+        }
+
+        function submitUserChatQuery() {
+            const chatInput = document.getElementById('user-chat-input');
+            const queryText = chatInput.value.trim();
+            if (!queryText) return;
+
+            executeChatQuery(queryText);
+            chatInput.value = "";
+            chatInput.style.height = 'auto';
+        }
+
+        async function executeChatQuery(queryText) {
+            // Append user text to thread
+            appendChatMessage("Researcher", queryText, 'user');
+
+            let systemInstruction = "You are Ahmed LLM, an elite academic assistant. Support the researcher with highly factual answers citing pages or sections of the provided document.";
+            let prompt = queryText;
+            
+            const textContext = getActiveContextText();
+            if (textContext) {
+                prompt = `ACADEMIC STUDY DOCUMENT CONTEXT:\n${textContext.substring(0, 45000)}\n\nUSER INQUIRY:\n${queryText}`;
+            }
+
+            await queryGeminiAPI(prompt, systemInstruction);
+        }
+
+        /* Multi-attempt exponential backoff fetch interaction with Gemini Flash */
+        async function queryGeminiAPI(prompt, systemInstructionText) {
+            showTypingIndicator(true);
+
+            let attempts = 0;
+            const maxAttempts = 3;
+            let delay = 1000;
+            const currentKey = getActiveKey();
+
+            const makeRequest = async () => {
+                const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${currentKey}`;
+                const payload = {
+                    contents: [{ role: 'user', parts: [{ text: prompt }] }],
+                    systemInstruction: { parts: [{ text: systemInstructionText }] },
+                    generationConfig: {
+                        temperature: activeTemperature,
+                        maxOutputTokens: 2048
+                    }
+                };
+
+                const response = await fetch(url, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                if (response.status === 429) {
+                    throw { status: 429, message: "Rate limit reached" };
+                }
+
+                if (!response.ok) {
+                    const errData = await response.json();
+                    throw new Error(errData.error?.message || "Internal network error");
+                }
+
+                return await response.json();
+            };
+
+            while (attempts < maxAttempts) {
+                try {
+                    const result = await makeRequest();
+                    const aiText = result.candidates?.[0]?.content?.parts?.[0]?.text || "No response returned.";
+                    appendChatMessage("Ahmed LLM", aiText, 'assistant');
+                    showTypingIndicator(false);
+                    return;
+                } catch (err) {
+                    if (err.status === 429) {
+                        attempts++;
+                        if (attempts >= maxAttempts) {
+                            appendChatMessage("System Error", "API limit exceeded. Please wait a moment and try again.", 'system');
+                            break;
+                        }
+                        await new Promise(res => setTimeout(res, delay));
+                        delay *= 2;
+                    } else {
+                        appendChatMessage("System Error", `Request failed: ${err.message}`, 'system');
+                        break;
+                    }
+                }
+            }
+            showTypingIndicator(false);
+        }
+
+        /* Dynamic HTML Chat Append Utility */
+        function appendChatMessage(sender, text, role, isActionPlaceholder = false) {
+            const container = document.getElementById('chat-thread-container');
+            const msgDiv = document.createElement('div');
+            
+            let alignment = "justify-start";
+            let bgClass = "bg-scholar-950 border border-slate-800 text-slate-200";
+            let avatarHtml = `<div class="w-8 h-8 rounded-lg bg-brand-600/10 text-brand-500 border border-brand-500/20 flex items-center justify-center text-xs font-bold shrink-0">AH</div>`;
+
+            if (role === 'user') {
+                alignment = "justify-end";
+                bgClass = "bg-brand-600/10 border border-brand-500/20 text-slate-100";
+                avatarHtml = `<div class="w-8 h-8 rounded-lg bg-slate-800 text-slate-400 border border-slate-700 flex items-center justify-center text-xs font-bold shrink-0 order-2">U</div>`;
+            } else if (role === 'system') {
+                alignment = "justify-center";
+                bgClass = "bg-red-500/10 border border-red-500/20 text-red-350";
+                avatarHtml = '';
+            }
+
+            if (isActionPlaceholder) {
+                bgClass = "bg-sky-500/10 border border-sky-500/20 text-sky-300";
+            }
+
+            const formattedText = parseMarkdownSimple(text);
+
+            msgDiv.className = `flex items-start ${alignment} space-x-2.5 max-w-[92%] ${role === 'user' ? 'self-end' : 'self-start'}`;
+            msgDiv.innerHTML = `
+                ${role !== 'user' ? avatarHtml : ''}
+                <div class="${bgClass} p-3 rounded-2xl ${role === 'user' ? 'rounded-tr-none' : 'rounded-tl-none'} transition-all-custom shadow-sm">
+                    <span class="block text-[10px] text-slate-500 uppercase font-bold mb-1">${sender}</span>
+                    <div class="text-xs leading-relaxed whitespace-pre-wrap">${formattedText}</div>
+                </div>
+                ${role === 'user' ? avatarHtml : ''}
+            `;
+
+            container.appendChild(msgDiv);
+            container.scrollTop = container.scrollHeight;
+        }
+
+        function showTypingIndicator(show) {
+            const indicator = document.getElementById('typing-indicator');
+            if (show) {
+                indicator.classList.remove('hidden');
+            } else {
+                indicator.classList.add('hidden');
+            }
+        }
+
+        function clearChatLog() {
+            const container = document.getElementById('chat-thread-container');
+            container.innerHTML = `
+                <div class="flex items-start space-x-3 max-w-[85%]">
+                    <div class="w-8 h-8 rounded-lg bg-brand-600/10 text-brand-500 flex items-center justify-center text-xs font-bold border border-brand-500/20 shrink-0">
+                        AH
+                    </div>
+                    <div class="bg-scholar-950 border border-slate-800 p-3 rounded-2xl rounded-tl-none">
+                        <p class="text-xs text-slate-200 leading-relaxed">
+                            Cache successfully reset. Ask me anything about the active research context!
+                        </p>
+                    </div>
+                </div>
+            `;
+            showToast("Conversation cleared.", "info");
+        }
+
+        /* Simplified Markdown and Math notation parser */
+        function parseMarkdownSimple(text) {
+            let parsed = text;
+            
+            // Format scientific equations or formula blocks: H(x) - x
+            parsed = parsed.replace(/H\(x\)\s*-\s*x/g, '<code class="bg-scholar-950 px-1 py-0.5 rounded text-emerald-450 border border-slate-800/80 font-mono">H(x) - x</code>');
+            parsed = parsed.replace(/F\(x\)\s*:=\s*H\(x\)\s*-\s*x/g, '<code class="bg-scholar-950 px-1 py-0.5 rounded text-emerald-450 border border-slate-800/80 font-mono">F(x) := H(x) - x</code>');
+
+            // Bold
+            parsed = parsed.replace(/\*\*(.*?)\*\*/g, '<strong class="font-bold text-white">$1</strong>');
+            
+            // Code block formatting
+            parsed = parsed.replace(/```([\s\S]*?)```/g, '<pre class="bg-scholar-950 border border-slate-800 rounded-lg p-2.5 font-mono text-[11px] text-slate-300 my-2 overflow-x-auto select-all">$1</pre>');
+            
+            // Inline Code
+            parsed = parsed.replace(/`([^`\n]+)`/g, '<code class="bg-slate-850 text-slate-200 font-mono px-1 rounded">$1</code>');
+
+            // Bullet Point Formatting
+            parsed = parsed.replace(/^\s*[-*]\s+(.*)$/gmi, '<div class="flex items-start space-x-2 mt-1.5"><span class="text-brand-500 mt-0.5">•</span><span class="flex-1">$1</span></div>');
+            
+            return parsed;
+        }
+    </script>
+</body>
+</html>
